@@ -8,7 +8,7 @@
   const ahora = () => new Date();
 
   $('#lista-servicios').innerHTML = B.servicios
-    .map((s) => `<li><div><h3>${s.nombre}</h3><p>${s.detalle} · ${s.minutos} min</p></div><span class="precio">${R.pesos(s.precio)}</span></li>`)
+    .map((s) => `<li><a href="#reservar" data-servicio="${s.id}"><h3>${s.nombre}</h3><span class="precio">${R.pesos(s.precio)}</span><p>${s.detalle}. ${s.minutos} min</p></a></li>`)
     .join('');
   $('#op-servicios').innerHTML = B.servicios
     .map((s) => `<label class="opcion"><input type="radio" name="servicio" value="${s.id}"><span><b>${s.nombre}</b><small>${s.minutos} min · ${R.pesos(s.precio)}</small></span></label>`)
@@ -37,19 +37,34 @@
       return;
     }
     const lista = R.horas(fecha, servicio, ahora());
+    const grupo = (titulo, hs) => (hs.length
+      ? `<p class="turno">${titulo}</p><div class="chips">${hs.map((h) => `<label class="chip"><input type="radio" name="hora" value="${h}"${h === hora ? ' checked' : ''}><span>${h}</span></label>`).join('')}</div>`
+      : '');
     $('#op-horas').innerHTML = lista.length
-      ? lista.map((h) => `<label class="chip"><input type="radio" name="hora" value="${h}"${h === hora ? ' checked' : ''}><span>${h}</span></label>`).join('')
+      ? grupo('Mañana', lista.filter((h) => h < '13:00')) + grupo('Tarde', lista.filter((h) => h >= '13:00'))
       : '<p class="nota">No quedan horas ese día. Prueba otro.</p>';
   }
 
   function pintarResumen() {
     const d = datos();
     const s = R.servicio(d.servicio);
-    $('#resumen').textContent = s && d.fecha && d.hora ? `${s.nombre} · ${R.fechaLarga(d.fecha)} · ${d.hora} hrs · ${R.pesos(s.precio)}` : '';
+    const falta = [!s && 'servicio', !d.fecha && 'día', !d.hora && 'hora'].filter(Boolean);
+    $('#resumen').textContent = falta.length ? `Falta elegir ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.` : `${s.nombre}, ${R.fechaLarga(d.fecha)} a las ${d.hora}`;
+    $('#total').textContent = s ? R.pesos(s.precio) : '';
   }
 
   pintarDias();
   pintarHoras();
+  pintarResumen();
+
+  // Tocar un servicio del tablero lo deja elegido en la reserva (el enlace hace el scroll).
+  $('#lista-servicios').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-servicio]');
+    if (!a) return;
+    form.querySelector(`input[name=servicio][value="${a.dataset.servicio}"]`).checked = true;
+    pintarHoras();
+    pintarResumen();
+  });
 
   form.addEventListener('change', (e) => {
     if (e.target.name === 'servicio' || e.target.name === 'fecha') pintarHoras();
@@ -89,10 +104,16 @@
   $('#instagram').href = B.instagram;
 
   // Aparición de paneles al hacer scroll
-  const aparecen = document.querySelectorAll('.hero > div, .lema blockquote, .panel');
+  const aparecen = document.querySelectorAll('.hero > div, .lema blockquote, .tablero, .texto, .panel');
   aparecen.forEach((el) => el.classList.add('revela'));
   const io = new IntersectionObserver((entradas) => entradas.forEach((en) => en.isIntersecting && en.target.classList.add('visto')), { threshold: 0.15 });
   aparecen.forEach((el) => io.observe(el));
+
+  // El poste de barbero marca cuánto falta del recorrido
+  const poste = $('.poste');
+  const girar = () => poste.style.setProperty('--p', scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
+  addEventListener('scroll', girar, { passive: true });
+  girar();
 
   // WebMCP: agentes del navegador (Claude en Chrome u otros) pueden consultar y preparar la reserva.
   // La reserva nunca se envía sola: la persona pulsa «Confirmar por WhatsApp».

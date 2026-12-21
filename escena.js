@@ -52,8 +52,8 @@ async function iniciar() {
   };
   const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
   const [gltf, entorno] = await Promise.all([
-    new GLTFLoader().setDRACOLoader(draco).loadAsync('assets/barberia.glb', pct('glb')),
-    new RGBELoader().loadAsync('assets/entorno.hdr', pct('hdr')),
+    new GLTFLoader().setDRACOLoader(draco).loadAsync('assets/barberia.glb?v=3', pct('glb')),
+    new RGBELoader().loadAsync('assets/entorno.hdr?v=3', pct('hdr')),
   ]);
   entorno.mapping = THREE.EquirectangularReflectionMapping;
   escena.environment = entorno;
@@ -70,18 +70,36 @@ async function iniciar() {
     if (m.emissiveIntensity > 5) m.emissiveIntensity = 5;
     if (m.name === 'vidrio') o.material = vidrio;
     // luz horneada; solo las superficies brillantes suman reflejo del entorno (en las mates ya viene en el horneado)
-    else if (m.name.startsWith('B_')) m.envMapIntensity = m.roughness < 0.5 && !m.name.startsWith('B_exterior') ? 0.35 : 0;
+    else if (m.name.startsWith('B_')) {
+      m.envMap = entorno; // sin envMap propio three ignora envMapIntensity y todo queda lechoso
+      m.envMapIntensity = m.roughness < 0.5 && !m.name.startsWith('B_exterior') ? 0.5 : 0;
+    }
     else if (m.name === 'poste') o.material = new THREE.MeshStandardMaterial({ map: rayas, emissiveMap: rayas, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.25 });
   });
+  let cuadros = 0;
   if (!liviano) {
-    // espejo izquierdo con reflejo real de la escena
-    const viejo = nodo('espejo_izq');
-    const r = Math.min(devicePixelRatio, 1.5);
-    const espejo = new Reflector(new THREE.PlaneGeometry(15, 1.5), { textureWidth: innerWidth * r * 0.6, textureHeight: innerHeight * r * 0.6, color: 0x9aa0a6, clipBias: 0.003 });
-    espejo.rotation.y = Math.PI / 2;
-    espejo.position.set(-3.49, 1.75, -8.5);
-    viejo.parent.add(espejo);
-    viejo.visible = false;
+    // espejos con reflejo real de la escena
+    const r = Math.min(devicePixelRatio, 1.5) * 0.6;
+    const espejos = [];
+    let reflejando = false;
+    for (const [nombre, ancho, alto, x, y, z] of [['espejo_izq', 15, 1.5, -3.49, 1.75, -8.5], ['espejo_der', 6.6, 1.4, 3.485, 1.75, -7]]) {
+      const viejo = nodo(nombre);
+      const espejo = new Reflector(new THREE.PlaneGeometry(ancho, alto), { textureWidth: innerWidth * r, textureHeight: innerHeight * r, color: 0x9aa0a6, clipBias: 0.003 });
+      espejo.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
+      espejo.position.set(x, y, z);
+      // un espejo no vuelve a dibujar al otro dentro de su reflejo, y se turnan: uno por cuadro
+      const turno = espejos.push(espejo) - 1;
+      const reflejar = espejo.onBeforeRender;
+      let listo = false;
+      espejo.onBeforeRender = (...args) => {
+        if (reflejando || (listo && cuadros % 2 !== turno)) return;
+        reflejando = listo = true;
+        reflejar.apply(espejo, args);
+        reflejando = false;
+      };
+      viejo.parent.add(espejo);
+      viejo.visible = false;
+    }
   }
   const puertaIzq = nodo('puerta_izq'), puertaDer = nodo('puerta_der');
   const protagonista = nodo('silla_protagonista');
@@ -92,8 +110,8 @@ async function iniciar() {
 
   // ---------- recorrido de cámara (un punto por sección [data-cam]) ----------
   const v = (x, y, z) => new THREE.Vector3(x, y, z);
-  const camino = new THREE.CatmullRomCurve3([v(0, 1.5, 8.5), v(0, 1.62, 1.6), v(1.2, 1.85, -1.4), v(-0.5, 1.4, -7.1), v(0.2, 2.75, -12)], false, 'centripetal');
-  const mirada = new THREE.CatmullRomCurve3([v(0, 1.05, 0), v(0.3, 1.45, -8), v(-2.2, 0.95, -8.2), v(1.0, 0.95, -9.8), v(0, 0.9, -22)], false, 'centripetal');
+  const camino = new THREE.CatmullRomCurve3([v(0, 1.5, 8.5), v(0, 1.62, 1.6), v(1.1, 1.8, -2.3), v(-1.0, 1.7, -8.0), v(-0.5, 1.4, -7.1), v(0.2, 2.75, -12)], false, 'centripetal');
+  const mirada = new THREE.CatmullRomCurve3([v(0, 1.05, 0), v(0.3, 1.45, -8), v(-2.2, 0.95, -8.2), v(1.35, 1.3, -12.6), v(1.0, 0.95, -9.8), v(0, 0.9, -22)], false, 'centripetal');
   const anclas = [...document.querySelectorAll('[data-cam]')];
   if (anclas.length !== camino.points.length) console.warn('Secciones [data-cam] y puntos de cámara no coinciden.');
   let tops = [];
@@ -106,7 +124,7 @@ async function iniciar() {
   }
 
   // ---------- render ----------
-  const composer = new EffectComposer(renderer);
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: liviano ? 2 : 4 })); // samples: sin esto los bordes salen dentados
   composer.addPass(new RenderPass(escena, camara));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.4, 1.0));
   composer.addPass(new OutputPass());
@@ -132,6 +150,7 @@ async function iniciar() {
   let f = avance();
   const { smoothstep } = THREE.MathUtils;
 
+  let lento = 0.016, ratio = renderer.getPixelRatio();
   function cuadro() {
     const dt = Math.min(reloj.getDelta(), 0.1);
     const meta = avance();
@@ -148,11 +167,20 @@ async function iniciar() {
     const abierta = 1 - smoothstep(pos.z, 2.2, 6);
     puertaIzq.rotation.y = abierta * 1.3;
     puertaDer.rotation.y = -abierta * 1.3;
-    const giro = smoothstep(f, 2, 3); // la silla se da vuelta hacia ti al llegar a «Reservar»
+    const giro = smoothstep(f, 3.2, 4); // la silla se da vuelta hacia ti al llegar a «Reservar»
     protagonista.rotation.y = Math.PI / 2 - giro * Math.PI;
     focoSilla.intensity = giro * 26;
     if (!quieto) rayas.offset.y = (rayas.offset.y + dt * 0.25) % 1;
 
+    cuadros++;
+    // equipos lentos: baja la nitidez de a poco hasta sostener unos 40 cuadros por segundo
+    if (dt < 0.1) lento += (dt - lento) * 0.05; // 0.1 es el tope: pestaña en segundo plano, no equipo lento
+    if (cuadros % 45 === 0 && lento > 0.025 && ratio > 0.75) {
+      ratio = Math.max(0.75, ratio - 0.25);
+      renderer.setPixelRatio(ratio);
+      composer.setPixelRatio(ratio);
+      canvas.dataset.nitidez = ratio;
+    }
     composer.render();
     requestAnimationFrame(cuadro);
   }
