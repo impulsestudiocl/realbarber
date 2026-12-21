@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real Barber Shop — Barbería en Bellavista, Santiago</title>
+<meta name="description" content="Barbería en Bellavista, Santiago. Corte, barba y afeitado clásico. Reserva tu hora en línea.">
+<meta name="theme-color" content="#060709">
+<!-- Maqueta con datos de ejemplo: quitar al publicar la versión oficial -->
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;1,6..96,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="escena" aria-hidden="true"></canvas>
+<div class="velo" aria-hidden="true"></div>
+<p id="carga" class="carga" aria-hidden="true">Abriendo la barbería…</p>
+
+<header class="barra">
+  <a class="marca" href="#inicio">Real <b>Barber</b> Shop</a>
+  <nav aria-label="Secciones">
+    <a href="#servicios">Servicios</a>
+    <a href="#ubicacion">Ubicación</a>
+    <a class="cta" href="#reservar">Reservar</a>
+  </nav>
+</header>
+
+<main>
+  <section id="inicio" class="tramo hero" data-cam>
+    <div>
+      <h1>Real Barber Shop · Barbería en Bellavista</h1>
+      <p class="grande">Pasa. Tu silla te espera.</p>
+      <a class="desliza" href="#lema">Desliza para entrar</a>
+    </div>
+  </section>
+
+  <section id="lema" class="tramo lema" data-cam>
+    <blockquote>
+      <p>Trabajamos con <em>amor, constancia y disciplina.</em></p>
+      <cite>@realbarbershop.bellavista</cite>
+    </blockquote>
+  </section>
+
+  <section id="servicios" class="tramo derecha" data-cam>
+    <div class="panel">
+      <h2>Servicios</h2>
+      <p class="intro">Toalla caliente, navaja y conversación incluidas.</p>
+      <ul id="lista-servicios" class="menu"></ul>
+      <a class="boton" href="#reservar">Reservar hora</a>
+    </div>
+  </section>
+
+  <section id="reservar" class="tramo" data-cam>
+    <form id="reserva" class="panel reserva" novalidate aria-labelledby="titulo-reserva">
+      <h2 id="titulo-reserva">Reserva tu hora</h2>
+      <p class="intro">Elige y te confirmamos por WhatsApp.</p>
+      <fieldset>
+        <legend>1 · Servicio</legend>
+        <div id="op-servicios" class="opciones servicios-op"></div>
+      </fieldset>
+      <fieldset>
+        <legend>2 · Día</legend>
+        <div id="op-dias" class="opciones chips"></div>
+      </fieldset>
+      <fieldset>
+        <legend>3 · Hora</legend>
+        <div id="op-horas" class="opciones chips horas" aria-live="polite"></div>
+      </fieldset>
+      <fieldset class="datos">
+        <legend>4 · Tus datos</legend>
+        <label>Nombre <input name="nombre" autocomplete="name" required></label>
+        <label>Celular <input name="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="+56 9 1234 5678" required></label>
+      </fieldset>
+      <p id="resumen" class="resumen" aria-live="polite"></p>
+      <p id="errores" class="errores" role="alert"></p>
+      <button class="boton" type="submit">Confirmar por WhatsApp</button>
+      <p class="aviso">La hora queda reservada cuando el local te responde.</p>
+    </form>
+  </section>
+
+  <section id="ubicacion" class="tramo derecha" data-cam>
+    <div class="panel ubic">
+      <h2>Dónde estamos</h2>
+      <div class="mapa"><iframe id="mapa" title="Mapa de Real Barber Shop" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+      <dl>
+        <dt>Dirección</dt><dd id="direccion"></dd>
+        <dt>Horario</dt><dd id="horario"></dd>
+      </dl>
+      <div class="acciones">
+        <a id="como-llegar" class="boton" target="_blank" rel="noopener">Cómo llegar</a>
+        <a id="instagram" class="boton fantasma" target="_blank" rel="noopener">Instagram</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Real Barber Shop · Bellavista, Santiago</span>
+  <span>Sitio por Impulse Studio</span>
+</footer>
+
+<script src="reservas.js"></script>
+<script src="app.js"></script>
+<script type="module" src="escena.js"></script>
+</body>
+</html>
