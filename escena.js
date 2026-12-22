@@ -52,8 +52,8 @@ async function iniciar() {
   };
   const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
   const [gltf, entorno] = await Promise.all([
-    new GLTFLoader().setDRACOLoader(draco).loadAsync('assets/barberia.glb?v=3', pct('glb')),
-    new RGBELoader().loadAsync('assets/entorno.hdr?v=3', pct('hdr')),
+    new GLTFLoader().setDRACOLoader(draco).loadAsync('assets/barberia.glb?v=5', pct('glb')),
+    new RGBELoader().loadAsync('assets/entorno.hdr?v=5', pct('hdr')),
   ]);
   entorno.mapping = THREE.EquirectangularReflectionMapping;
   escena.environment = entorno;
@@ -110,16 +110,24 @@ async function iniciar() {
 
   // ---------- recorrido de cámara (un punto por sección [data-cam]) ----------
   const v = (x, y, z) => new THREE.Vector3(x, y, z);
-  const camino = new THREE.CatmullRomCurve3([v(0, 1.5, 8.5), v(0, 1.62, 1.6), v(1.1, 1.8, -2.3), v(-1.0, 1.7, -8.0), v(-0.5, 1.4, -7.1), v(0.2, 2.75, -12)], false, 'centripetal');
-  const mirada = new THREE.CatmullRomCurve3([v(0, 1.05, 0), v(0.3, 1.45, -8), v(-2.2, 0.95, -8.2), v(1.35, 1.3, -12.6), v(1.0, 0.95, -9.8), v(0, 0.9, -22)], false, 'centripetal');
+  const camino = new THREE.CatmullRomCurve3([v(0, 1.5, 8.5), v(0, 1.62, 1.6), v(-1.1, 1.5, -4.3), v(-0.8, 1.7, -8.0), v(-0.5, 1.4, -7.1), v(0.2, 2.75, -12)], false, 'centripetal');
+  const mirada = new THREE.CatmullRomCurve3([v(0, 1.05, 0), v(0.3, 1.45, -8), innerWidth < innerHeight ? v(-3.05, 0.5, -5.4) : v(-2.55, 0.8, -6.0), v(1.35, 1.3, -12.6), v(1.0, 0.95, -9.8), v(0, 0.9, -22)], false, 'centripetal');
   const anclas = [...document.querySelectorAll('[data-cam]')];
   if (anclas.length !== camino.points.length) console.warn('Secciones [data-cam] y puntos de cámara no coinciden.');
   let tops = [];
-  const medir = () => { tops = anclas.map((el) => el.getBoundingClientRect().top + scrollY); };
+  // la cámara espera en cada parada mientras se lee la sección y viaja recién cuando su final entra en pantalla
+  const medir = () => {
+    tops = anclas.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { llega: r.top + scrollY, sale: r.top + scrollY + Math.max(0, r.height - innerHeight) };
+    });
+  };
   function avance() {
     const y = scrollY;
-    if (y <= tops[0]) return 0;
-    for (let i = 0; i < tops.length - 1; i++) if (y < tops[i + 1]) return i + (y - tops[i]) / (tops[i + 1] - tops[i]);
+    for (let i = 0; i < tops.length - 1; i++) {
+      if (y <= tops[i].sale) return i;
+      if (y < tops[i + 1].llega) return i + (y - tops[i].sale) / (tops[i + 1].llega - tops[i].sale);
+    }
     return tops.length - 1;
   }
 

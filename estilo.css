@@ -150,7 +150,8 @@ footer { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify
 /* en pantallas angostas el texto cruza toda la escena: sombra pareja */
 @media (max-width: 760px) {
   .hero { min-height: 100svh; padding-bottom: 44px; }
-  .derecha::before { background: rgba(15, 18, 23, 0.82); }
+  .derecha { min-height: 125svh; align-items: flex-end; padding-bottom: 48px; }
+  .derecha::before { background: linear-gradient(transparent 32%, rgba(15, 18, 23, 0.94) 50%); -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
   .lavado::before { background: linear-gradient(0deg, rgba(15, 18, 23, 0.94) 22%, transparent 58%); }
 }
 
