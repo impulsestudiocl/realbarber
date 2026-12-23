@@ -79,7 +79,7 @@
     $('#errores').textContent = errores.join(' ');
     if (errores.length) return;
     window.open(R.linkWhatsApp(d), '_blank', 'noopener');
-    $('#resumen').textContent = `Listo, ${d.nombre.trim()}. Te abrimos WhatsApp con tu reserva: envía el mensaje y el local te confirma.`;
+    $('#resumen').textContent = `Listo, ${d.nombre.trim()}. Envía el mensaje en WhatsApp y el local te confirma.`;
   });
 
   // Llena el formulario con datos ya validados (lo usa la herramienta para agentes).
@@ -108,6 +108,9 @@
   aparecen.forEach((el) => el.classList.add('revela'));
   const io = new IntersectionObserver((entradas) => entradas.forEach((en) => en.isIntersecting && en.target.classList.add('visto')), { threshold: 0.15 });
   aparecen.forEach((el) => io.observe(el));
+
+  // En el celular la barra de abajo se esconde mientras se llena la reserva
+  new IntersectionObserver(([en]) => document.body.classList.toggle('reservando', en.isIntersecting), { rootMargin: '-25% 0px' }).observe(form);
 
   // El poste de barbero marca cuánto falta del recorrido
   const poste = $('.poste');

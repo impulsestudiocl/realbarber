@@ -32,7 +32,7 @@ if (renderer) {
 }
 
 async function iniciar() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, liviano ? 1.25 : 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.AgXToneMapping; // el mismo tono que Blender
   renderer.toneMappingExposure = 1.0;
@@ -111,7 +111,7 @@ async function iniciar() {
   // ---------- recorrido de cámara (un punto por sección [data-cam]) ----------
   const v = (x, y, z) => new THREE.Vector3(x, y, z);
   const camino = new THREE.CatmullRomCurve3([v(0, 1.5, 8.5), v(0, 1.62, 1.6), v(-1.1, 1.5, -4.3), v(-0.8, 1.7, -8.0), v(-0.5, 1.4, -7.1), v(0.2, 2.75, -12)], false, 'centripetal');
-  const mirada = new THREE.CatmullRomCurve3([v(0, 1.05, 0), v(0.3, 1.45, -8), innerWidth < innerHeight ? v(-3.05, 0.5, -5.4) : v(-2.55, 0.8, -6.0), v(1.35, 1.3, -12.6), v(1.0, 0.95, -9.8), v(0, 0.9, -22)], false, 'centripetal');
+  const mirada = new THREE.CatmullRomCurve3([v(0, 1.05, 0), v(0.3, 1.45, -8), v(-2.55, 0.8, -6.0), v(1.35, 1.3, -12.6), v(1.0, 0.95, -9.8), v(0, 0.9, -22)], false, 'centripetal');
   const anclas = [...document.querySelectorAll('[data-cam]')];
   if (anclas.length !== camino.points.length) console.warn('Secciones [data-cam] y puntos de cámara no coinciden.');
   let tops = [];
@@ -137,14 +137,25 @@ async function iniciar() {
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.4, 1.0));
   composer.addPass(new OutputPass());
 
+  let ancho = 0, alto = 0, redibujar = true;
   function ajustar() {
-    const w = innerWidth, h = innerHeight;
+    medir();
+    // el tamaño sale del canvas (100lvh): el teclado y la barra de direcciones del celular no obligan a rehacer la escena
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (w === ancho && h === alto) return;
+    ancho = w;
+    alto = h;
+    redibujar = true;
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
     camara.aspect = w / h;
-    camara.fov = w < h ? 68 : 52;
+    const vertical = w < h;
+    camara.fov = vertical ? 68 : 52;
     camara.updateProjectionMatrix();
-    medir();
+    // en vertical cabe menos a los lados: apunta directo a las herramientas y a la sala de lavado
+    if (vertical) mirada.points[2].set(-3.05, 0.5, -5.4);
+    else mirada.points[2].set(-2.55, 0.8, -6.0);
+    mirada.points[3].x = vertical ? 1.9 : 1.35;
   }
   addEventListener('resize', ajustar);
   new ResizeObserver(medir).observe(document.body);
@@ -162,7 +173,11 @@ async function iniciar() {
   function cuadro() {
     const dt = Math.min(reloj.getDelta(), 0.1);
     const meta = avance();
-    f = quieto ? meta : f + (meta - f) * (1 - Math.exp(-dt * 4.5));
+    const quieta = Math.abs(meta - f) < 0.0005;
+    // celular: con la cámara detenida adentro nada se mueve, así que no redibuja (menos batería y calor)
+    if (liviano && quieta && f > 1.5 && !redibujar) return requestAnimationFrame(cuadro);
+    redibujar = false;
+    f = quieto || quieta ? meta : f + (meta - f) * (1 - Math.exp(-dt * 4.5));
     const u = f / (camino.points.length - 1);
     camino.getPoint(u, pos);
     mirada.getPoint(u, obj);
